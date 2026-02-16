@@ -43,6 +43,20 @@ singlecell_de = function(
         latent_vars = NULL,
         input_type = 'scRNA'
 ) {
+    get_assay_data_compat = function(object, assay = "RNA", layer_name = "counts") {
+        tryCatch({
+            Seurat::GetAssayData(object = object, assay = assay, slot = layer_name)
+        }, error = function(e) {
+            Seurat::GetAssayData(object = object, assay = assay, layer = layer_name)
+        })
+    }
+    set_assay_data_compat = function(object, new_data, assay = "RNA", layer_name = "data") {
+        tryCatch({
+            Seurat::SetAssayData(object = object, assay = assay, slot = layer_name, new.data = new_data)
+        }, error = function(e) {
+            Seurat::SetAssayData(object = object, assay = assay, layer = layer_name, new.data = new_data)
+        })
+    }
     
     if (input_type == 'scRNA') {
         # check the arguments
@@ -94,7 +108,7 @@ singlecell_de = function(
     Idents(sc) = sc$cell_type
     
     # check if integer or already normalized, normalize if needed
-    mat = GetAssayData(sc, slot = 'counts')
+    mat = get_assay_data_compat(sc, assay = "RNA", layer_name = "counts")
     if ((sum(mat %% 1 == 0) == length(mat)) == T) {
         if (normalization == 'log_tp10k'){
             sc %<>% NormalizeData()
@@ -110,11 +124,11 @@ singlecell_de = function(
             
             # extracted from Signac https://github.com/stuart-lab/signac/blob/2ad6c3c9c0c8dd31f7e1433b2efd5050d8606f27/R/preprocessing.R#L621
             npeaks = Matrix::colSums(mat)
-            tf = Matrix::tcrossprod(x = mat, y = Diagonal(x = 1 / npeaks))
+            tf = Matrix::tcrossprod(x = mat, y = Matrix::Diagonal(x = 1 / npeaks))
             rsums = rowSums(mat)
             idf = ncol(mat)/rsums
             idf = log(1+idf) # since precomputed idf = FALSE (by default)
-            norm_mat = Diagonal(length(idf), idf) %*% tf
+            norm_mat = Matrix::Diagonal(length(idf), idf) %*% tf
             slot(object = norm_mat, name = "x") = log1p(slot(object = norm_mat, name = "x") * 1e4)
             colnames(norm_mat) = colnames(mat)
             rownames(norm_mat) = rownames(mat)
@@ -122,16 +136,16 @@ singlecell_de = function(
             vals[is.na(x = vals)] = 0
             slot(object = norm_mat, name = "x") = vals
             
-            sc[['RNA']]@data = norm_mat
+            sc = set_assay_data_compat(sc, new_data = norm_mat, assay = "RNA", layer_name = "data")
         }
     } else {
-        sc[['RNA']]@data = mat
+        sc = set_assay_data_compat(sc, new_data = mat, assay = "RNA", layer_name = "data")
     }
     
     if (binarization) {
-        mat = GetAssayData(sc, slot='counts')
+        mat = get_assay_data_compat(sc, assay = "RNA", layer_name = "counts")
         mat@x[mat@x > 0] = 1
-        sc[['RNA']]@data = mat
+        sc = set_assay_data_compat(sc, new_data = mat, assay = "RNA", layer_name = "data")
     }
     
     # run single cell DE using Seurat
@@ -176,8 +190,8 @@ singlecell_de = function(
                         )
                 } else {
                     meta = sub@meta.data
-                    mat = sc[['RNA']]@data
-                    res = da_function_wrapper(mat, meta, method, cell_type)
+                    mat = get_assay_data_compat(sc, assay = "RNA", layer_name = "data")
+                    res = da_function_wrapper(mat, meta, de_method, cell_type)
                 }
                 DE[[cell_type]] = res
             }, error = function(e) message(e))

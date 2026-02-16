@@ -1,0 +1,18 @@
+#!/bin/bash
+#BSUB -q premium
+#BSUB -P acc_naiklab
+#BSUB -J libra_wilcox_tfidf_d2
+#BSUB -o output/logs/libra_wilcox_tfidf_d2.out
+#BSUB -e output/logs/libra_wilcox_tfidf_d2.err
+#BSUB -n 2
+#BSUB -R 'rusage[mem=60000]'
+#BSUB -W 12:00
+
+export LIBRA_SRC="${LIBRA_SRC:-$PWD}"
+ml R/4.4.1
+export R_LIBS_USER="/hpc/users/prysta01/.Rlib"
+export R_LIBS="${R_LIBS_USER}:/hpc/packages/minerva-rocky9/rpackages/4.4.1/site-library:/hpc/packages/minerva-rocky9/rpackages/bioconductor/3.20:/hpc/packages/minerva-rocky9/R/4.4.1/lib64/R/library"
+Rscript scripts/run_libra_job.R \
+  /sc/arion/projects/naiklab/Alex/Jack-Multiome/2026-01-07-Analysis/scmultiome-pipeline/custom/output/Annotated-Analysis/RDS/seu_obj_CTRL_vs_IMQ_D2.RDS \
+  wilcox_tfidf \
+  output/wilcox_CTRL_vs_D2_tfidf.rds
